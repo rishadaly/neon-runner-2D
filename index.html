@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Runner 2D</title>
+    <style>
+        /* Menggunakan font Inter dari Google Fonts */
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        /* ------------------------------------- */
+        /* CSS Umum dan Neon Theme */
+        /* ------------------------------------- */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #0d0d1a; /* Warna latar belakang sangat gelap */
+            font-family: 'Orbitron', sans-serif;
+            color: #ffffff;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        /* Container Utama */
+        #game-container {
+            border: 4px solid #00f0ff;
+            box-shadow: 0 0 20px #00f0ff, 0 0 30px #00f0ff88;
+            border-radius: 12px;
+            overflow: hidden;
+            max-width: 90vw;
+            width: 800px;
+            position: relative;
+        }
+
+        /* Canvas Game */
+        #game-canvas {
+            display: block;
+            background-color: #1a1a33;
+        }
+
+        /* Dashboard Skor */
+        #dashboard {
+            width: 100%;
+            padding: 10px 20px;
+            background-color: #00001a;
+            border-bottom: 2px solid #00f0ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-sizing: border-box;
+            color: #fff;
+        }
+
+        .score-item {
+            font-size: 1.2rem;
+            text-shadow: 0 0 8px #ff00cc;
+            text-align: right;
+        }
+
+        #current-score, #high-score {
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: #00f0ff;
+            text-shadow: 0 0 10px #00f0ff;
+        }
+
+        /* ------------------------------------- */
+        /* UI Menu dan Game Over */
+        /* ------------------------------------- */
+        .game-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 10;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .overlay-title {
+            font-size: 3rem;
+            color: #ff00cc;
+            text-shadow: 0 0 15px #ff00cc, 0 0 25px #ff00cc88;
+            margin-bottom: 20px;
+        }
+
+        .overlay-text {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        /* ------------------------------------- */
+        /* Glowing Button Style */
+        /* ------------------------------------- */
+        .neon-button {
+            padding: 15px 30px;
+            margin: 15px;
+            font-size: 1.5rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            color: #ffffff;
+            background: #ff00cc; /* Warna default tombol: Magenta */
+            box-shadow: 0 0 10px #ff00cc, 0 0 20px #ff00cc88, inset 0 0 5px #ffffff;
+            outline: none;
+        }
+
+        .neon-button:hover {
+            background: #00f0ff; /* Warna hover: Cyan */
+            box-shadow: 0 0 15px #00f0ff, 0 0 30px #00f0ffaa, inset 0 0 8px #ffffff;
+            transform: scale(1.05);
+        }
+
+        .neon-button:active {
+            transform: scale(0.98);
+        }
+
+        /* Responsiveness */
+        @media (max-width: 600px) {
+            .overlay-title {
+                font-size: 2rem;
+            }
+            .neon-button {
+                font-size: 1.2rem;
+                padding: 12px 24px;
+            }
+            .score-item {
+                font-size: 0.8rem;
+            }
+            #current-score, #high-score {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Dashboard Skor -->
+        <div id="dashboard">
+            <div class="score-item">SKOR:<br><span id="current-score">0</span></div>
+            <div class="score-item">REKOR:<br><span id="high-score">0</span></div>
+        </div>
+
+        <!-- Canvas Tempat Game Dimainkan -->
+        <canvas id="game-canvas" width="800" height="300"></canvas>
+
+        <!-- Start Screen -->
+        <div id="start-overlay" class="game-overlay">
+            <h1 class="overlay-title">NEON RUNNER 2D</h1>
+            <p class="overlay-text">Tekan [Space] atau [Panah Atas] untuk Melompat.</p>
+            <p class="overlay-text">Tekan [Panah Bawah] untuk Meluncur.</p>
+            <button id="start-button" class="neon-button">Mulai Game</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-overlay" class="game-overlay" style="display:none;">
+            <h1 class="overlay-title">GAME OVER!</h1>
+            <p class="overlay-text">Skor Anda: <span id="final-score" style="color:#00f0ff; font-size:1.5em;"></span></p>
+            <p class="overlay-text">Rekor Terbaru: <span id="new-highscore" style="color:#ff00cc; font-size:1.2em; display:none;">(REKOR BARU!)</span></p>
+            <button id="retry-button" class="neon-button">Coba Lagi</button>
+        </div>
+    </div>
+
+    <!-- Kontrol Keyboard (untuk mobile, bisa diabaikan atau diganti tombol layar) -->
+    <div style="margin-top: 20px;">
+        <p style="font-size: 0.8rem; color: #aaa; text-align: center;">Kontrol: SPACE/↑ (Lompat), ↓ (Meluncur)</p>
+    </div>
+
+    <script>
+        // Mendapatkan elemen canvas dan konteks 2D
+        const CANVAS = document.getElementById('game-canvas');
+        const CTX = CANVAS.getContext('2d');
+        const GAME_CONTAINER = document.getElementById('game-container');
+
+        // -------------------------------------
+        // Variabel Global Game State (DIPINDAHKAN KE ATAS)
+        // -------------------------------------
+        let animationFrameId;
+        let lastTime = 0;
+        let deltaTime = 0;
+        let score = 0;
+        let obstacleSpawnTimer = 0;
+        let minSpawnInterval = 1000; // Interval spawn awal (ms)
+        let maxSpawnInterval = 1500;
+        let gameSpeed = 300; // Kecepatan horizontal awal (pixel/detik)
+        let isRunning = false; // Dideklarasikan di sini
+
+        // Parallax background variables
+        let bgPos = { layer1: 0, layer2: 0 };
+        const bgSpeedFactor = 0.05; // Faktor kecepatan untuk parallax
+
+        // Highscore
+        const HIGHSCORE_KEY = 'neonRunnerHighscore';
+        let highscore = parseInt(localStorage.getItem(HIGHSCORE_KEY) || 0);
+        
+        // Memperbarui tampilan highscore (setelah highscore didefinisikan)
+        document.getElementById('high-score').textContent = highscore;
+
+        // Mengatur lebar dan tinggi canvas agar responsif
+        function resizeCanvas() {
+            // Lebar akan menyesuaikan container, Tinggi tetap 300px
+            CANVAS.width = GAME_CONTAINER.clientWidth;
+            CANVAS.height = 300;
+            // Jika game sedang berjalan, paksa redraw
+            if (isRunning) { 
+                draw();
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas(); // Panggil saat inisialisasi, sekarang isRunning sudah terdefinisi.
+
+        // -------------------------------------
+        // Konfigurasi Game (Mudah Diubah)
+        // -------------------------------------
+        const CONFIG = {
+            player: {
+                width: 40,
+                height: 60,
+                // PERBAIKAN: Menyesuaikan posisi Y (300) agar tepat di atas ground (10)
+                baseY: CANVAS.height - 10 - 60, // Posisi Y di tanah: 300 - 10 (ground) - 60 (player) = 230
+                color: '#ff00cc', // Magenta
+                jumpHeight: 180, // Tinggi lompatan maksimum
+                gravity: 1000, // Percepatan gravitasi (pixel/detik^2)
+                slideHeight: 30, // Tinggi karakter saat meluncur
+                slideDuration: 600, // Durasi meluncur (ms)
+                slideColor: '#fefe00', // Kuning/Emas
+            },
+            ground: {
+                height: 10,
+                color: '#00f0ff', // Cyan
+            },
+            obstacle: {
+                groundColor: '#ff00cc', // Magenta
+                airColor: '#fefe00', // Kuning/Emas
+                minWidth: 20,
+                maxWidth: 40,
+                minHeight: 30,
+                maxHeight: 60,
+                airMinY: CANVAS.height - 150,
+                airMaxY: CANVAS.height - 80,
+            }
+        };
+
+        // -------------------------------------
+        // Objek Karakter Pemain
+        // -------------------------------------
+        const player = {
+            x: 50,
+            y: CONFIG.player.baseY,
+            width: CONFIG.player.width,
+            height: CONFIG.player.height,
+            isJumping: false,
+            isSliding: false,
+            velocityY: 0,
+            slideTimer: 0,
+            runFrame: 0, // Untuk animasi lari sederhana
+
+            // Bounding Box untuk deteksi tabrakan
+            getBBox() {
+                return {
+                    x: this.x + 5, // Sedikit offset
+                    y: this.y,
+                    width: this.width - 10,
+                    height: this.height
+                };
+            },
+
+            // Memulai aksi lompat
+            jump() {
+                if (!this.isJumping && !this.isSliding) {
+                    this.isJumping = true;
+                    // Rumus untuk kecepatan awal lompatan
+                    this.velocityY = -Math.sqrt(2 * CONFIG.player.gravity * CONFIG.player.jumpHeight);
+                    // Optional: Play jump sound
+                }
+            },
+
+            // Memulai aksi meluncur
+            slide() {
+                if (!this.isJumping && !this.isSliding) {
+                    this.isSliding = true;
+                    this.height = CONFIG.player.slideHeight;
+                    this.y = CONFIG.player.baseY + (CONFIG.player.height - CONFIG.player.slideHeight);
+                    this.slideTimer = CONFIG.player.slideDuration;
+                    // Optional: Play slide sound
+                }
+            },
+
+            // Logika pembaruan pemain
+            update(dt) {
+                // Konversi dt ke detik
+                const dtSec = dt / 1000;
+
+                // 1. Logika Melompat (Gravity)
+                if (this.isJumping) {
+                    this.y += this.velocityY * dtSec;
+                    this.velocityY += CONFIG.player.gravity * dtSec;
+
+                    // Kembali ke tanah
+                    if (this.y >= CONFIG.player.baseY) {
+                        this.y = CONFIG.player.baseY;
+                        this.isJumping = false;
+                        this.velocityY = 0;
+                    }
+                }
+
+                // 2. Logika Meluncur (Slide Timer)
+                if (this.isSliding) {
+                    this.slideTimer -= dt;
+                    if (this.slideTimer <= 0) {
+                        this.isSliding = false;
+                        this.height = CONFIG.player.height; // Kembalikan tinggi normal
+                        this.y = CONFIG.player.baseY; // Kembalikan posisi Y normal
+                    }
+                }
+
+                // 3. Animasi Lari Sederhana (Hanya visual)
+                if (!this.isJumping && !this.isSliding) {
+                    this.runFrame = (this.runFrame + dtSec * 10) % 2; // Ganti "kaki" setiap 0.1 detik
+                }
+            },
+
+            // Menggambar pemain
+            draw() {
+                CTX.fillStyle = this.isSliding ? CONFIG.player.slideColor : CONFIG.player.color;
+                CTX.shadowColor = this.isSliding ? CONFIG.player.slideColor : CONFIG.player.color;
+                CTX.shadowBlur = 15;
+
+                // Tubuh Utama
+                CTX.fillRect(this.x, this.y, this.width, this.height);
+
+                // Representasi "kaki" sederhana (hanya saat lari)
+                if (!this.isJumping && !this.isSliding) {
+                    CTX.fillStyle = '#fff';
+                    CTX.shadowBlur = 0;
+                    const legHeight = 5;
+                    const legY = this.y + this.height - legHeight;
+
+                    // Kaki Depan
+                    if (Math.floor(this.runFrame) === 0) {
+                        CTX.fillRect(this.x + this.width / 2, legY, this.width / 2, legHeight);
+                    } else {
+                        CTX.fillRect(this.x, legY, this.width / 2, legHeight);
+                    }
+                }
+
+                CTX.shadowBlur = 0; // Matikan shadow setelah menggambar
+            }
+        };
+
+        // -------------------------------------
+        // Kelas Obstacle
+        // -------------------------------------
+        class Obstacle {
+            constructor(type, x, y, width, height) {
+                this.type = type; // 'ground' atau 'air'
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.color = type === 'air' ? CONFIG.obstacle.airColor : CONFIG.obstacle.groundColor;
+            }
+
+            // Bounding Box untuk deteksi tabrakan
+            getBBox() {
+                return {
+                    x: this.x,
+                    y: this.y,
+                    width: this.width,
+                    height: this.height
+                };
+            }
+
+            // Logika pembaruan (pergerakan ke kiri)
+            update(dt) {
+                const dtSec = dt / 1000;
+                this.x -= gameSpeed * dtSec;
+            }
+
+            // Menggambar obstacle
+            draw() {
+                CTX.fillStyle = this.color;
+                CTX.shadowColor = this.color;
+                CTX.shadowBlur = 10;
+                CTX.fillRect(this.x, this.y, this.width, this.height);
+                CTX.shadowBlur = 0;
+            }
+        }
+
+        let obstacles = [];
+
+        // -------------------------------------
+        // Logika Game dan Loop
+        // -------------------------------------
+
+        function drawParallax(dt) {
+            const dtSec = dt / 1000;
+            const speed = gameSpeed * bgSpeedFactor * dtSec;
+
+            // Lapisan 1: Garis-garis jauh
+            CTX.fillStyle = '#0a0a1a';
+            CTX.fillRect(0, 0, CANVAS.width, CANVAS.height);
+            CTX.strokeStyle = '#222244';
+            CTX.lineWidth = 1;
+            bgPos.layer1 -= speed * 0.5;
+            if (bgPos.layer1 < -30) bgPos.layer1 += 30;
+
+            for (let i = 0; i < CANVAS.width / 30 + 1; i++) {
+                CTX.beginPath();
+                CTX.moveTo(i * 30 + bgPos.layer1, 0);
+                CTX.lineTo(i * 30 + bgPos.layer1, CANVAS.height - CONFIG.ground.height);
+                CTX.stroke();
+            }
+
+            // Lapisan 2: Garis-garis sedang
+            CTX.strokeStyle = '#333366';
+            CTX.lineWidth = 2;
+            bgPos.layer2 -= speed * 1.5;
+            if (bgPos.layer2 < -50) bgPos.layer2 += 50;
+
+            for (let i = 0; i < CANVAS.width / 50 + 1; i++) {
+                CTX.beginPath();
+                CTX.moveTo(i * 50 + bgPos.layer2, 0);
+                CTX.lineTo(i * 50 + bgPos.layer2, CANVAS.height - CONFIG.ground.height);
+                CTX.stroke();
+            }
+        }
+
+        function drawGround() {
+            CTX.fillStyle = CONFIG.ground.color;
+            CTX.shadowColor = CONFIG.ground.color;
+            CTX.shadowBlur = 10;
+            CTX.fillRect(0, CANVAS.height - CONFIG.ground.height, CANVAS.width, CONFIG.ground.height);
+            CTX.shadowBlur = 0;
+        }
+
+        function spawnObstacle(dt) {
+            obstacleSpawnTimer += dt;
+
+            // Kecepatan game dipercepat seiring waktu (eksponensial)
+            gameSpeed = Math.min(800, 300 + score / 1500 * 500);
+            minSpawnInterval = Math.max(700, 1000 - score / 10);
+            maxSpawnInterval = Math.max(1200, 1500 - score / 10);
+
+            if (obstacleSpawnTimer >= Math.random() * (maxSpawnInterval - minSpawnInterval) + minSpawnInterval) {
+                const type = Math.random() < 0.5 ? 'ground' : 'air';
+                const width = Math.random() * (CONFIG.obstacle.maxWidth - CONFIG.obstacle.minWidth) + CONFIG.obstacle.minWidth;
+                let height, y;
+
+                if (type === 'ground') {
+                    height = Math.random() * (CONFIG.obstacle.maxHeight - CONFIG.obstacle.minHeight) + CONFIG.obstacle.minHeight;
+                    y = CANVAS.height - CONFIG.ground.height - height;
+                } else { // 'air'
+                    height = CONFIG.obstacle.minHeight; // Obstacle melayang umumnya lebih kecil
+                    y = Math.random() * (CONFIG.obstacle.airMaxY - CONFIG.obstacle.airMinY) + CONFIG.obstacle.airMinY;
+                }
+
+                const newObstacle = new Obstacle(type, CANVAS.width, y, width, height);
+                obstacles.push(newObstacle);
+
+                obstacleSpawnTimer = 0; // Reset timer
+            }
+        }
+
+        // Fungsi Deteksi Tabrakan Bounding Box (AABB)
+        function checkCollision(box1, box2) {
+            return box1.x < box2.x + box2.width &&
+                   box1.x + box1.width > box2.x &&
+                   box1.y < box2.y + box2.height &&
+                   box1.y + box1.height > box2.y;
+        }
+
+        function update(dt) {
+            // Update skor berdasarkan waktu bertahan (dt dalam ms)
+            score += dt / 100;
+            document.getElementById('current-score').textContent = Math.floor(score);
+
+            // Update Player
+            player.update(dt);
+
+            // Spawn Obstacle
+            spawnObstacle(dt);
+
+            // Update dan Check Collision untuk Obstacle
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.update(dt);
+
+                // Cek tabrakan
+                if (checkCollision(player.getBBox(), obs.getBBox())) {
+                    // Collision detected!
+                    isRunning = false;
+                    gameOver();
+                    return;
+                }
+
+                // Hapus obstacle yang sudah melewati batas kiri
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(i, 1);
+                }
+            }
+        }
+
+        function draw() {
+            // 1. Bersihkan canvas
+            CTX.clearRect(0, 0, CANVAS.width, CANVAS.height);
+
+            // 2. Gambar Parallax Background
+            drawParallax(deltaTime);
+
+            // 3. Gambar Ground
+            drawGround();
+
+            // 4. Gambar Obstacle
+            obstacles.forEach(obs => obs.draw());
+
+            // 5. Gambar Player
+            player.draw();
+        }
+
+        // Game Loop Utama
+        function gameLoop(currentTime) {
+            if (!isRunning) {
+                cancelAnimationFrame(animationFrameId);
+                return;
+            }
+
+            // Hitung Delta Time (waktu antar frame)
+            deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            // Batasi deltaTime agar game tidak "melompat" jika tab di latar belakang
+            if (deltaTime > 100) {
+                deltaTime = 100;
+            }
+
+            // Panggil fungsi update dan draw
+            update(deltaTime);
+            draw();
+
+            // Ulangi loop
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // -------------------------------------
+        // Logika Pengendalian Game State
+        // -------------------------------------
+
+        function resetGame() {
+            player.x = 50;
+            player.y = CONFIG.player.baseY;
+            player.width = CONFIG.player.width;
+            player.height = CONFIG.player.height;
+            player.isJumping = false;
+            player.isSliding = false;
+            player.velocityY = 0;
+            player.slideTimer = 0;
+
+            obstacles = [];
+            score = 0;
+            gameSpeed = 300;
+            obstacleSpawnTimer = 0;
+
+            document.getElementById('current-score').textContent = 0;
+            document.getElementById('high-score').textContent = highscore;
+            document.getElementById('game-over-overlay').style.display = 'none';
+        }
+
+        function startGame() {
+            if (isRunning) return;
+
+            resetGame();
+            isRunning = true;
+            lastTime = performance.now(); // Reset waktu awal
+            document.getElementById('start-overlay').style.display = 'none';
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            isRunning = false;
+            // Optional: Play game over sound
+            
+            // Simpan Highscore
+            const currentScore = Math.floor(score);
+            let newHighscoreAchieved = false;
+            if (currentScore > highscore) {
+                highscore = currentScore;
+                localStorage.setItem(HIGHSCORE_KEY, highscore);
+                document.getElementById('high-score').textContent = highscore;
+                newHighscoreAchieved = true;
+            }
+            
+            // Tampilkan Game Over Screen
+            document.getElementById('final-score').textContent = currentScore;
+            const newHighscoreElement = document.getElementById('new-highscore');
+            newHighscoreElement.style.display = newHighscoreAchieved ? 'inline' : 'none';
+            document.getElementById('game-over-overlay').style.display = 'flex';
+        }
+
+        // -------------------------------------
+        // Event Listeners (Input)
+        // -------------------------------------
+
+        // Tombol Start
+        document.getElementById('start-button').addEventListener('click', startGame);
+
+        // Tombol Retry
+        document.getElementById('retry-button').addEventListener('click', startGame);
+
+        // Input Keyboard
+        document.addEventListener('keydown', (e) => {
+            if (e.repeat) return; // Mencegah aksi berulang saat tombol ditahan
+
+            if (!isRunning) {
+                if (e.code === 'Space' || e.key === ' ' || e.key === 'ArrowUp') {
+                    // Jika di layar start/game over, mulai game dengan tombol jump
+                    startGame();
+                }
+                return;
+            }
+
+            if (e.code === 'Space' || e.key === ' ' || e.key === 'ArrowUp') {
+                player.jump();
+            } else if (e.key === 'ArrowDown' && !player.isSliding) {
+                player.slide();
+            }
+        });
+
+        // Tampilkan layar start saat pertama kali dimuat
+        draw(); // Gambar state awal
+        document.getElementById('start-overlay').style.display = 'flex';
+
+    </script>
+</body>
+</html>
